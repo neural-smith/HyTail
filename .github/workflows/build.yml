@@ -174,9 +174,8 @@ jobs:
           mkdir -p release
           for dir in artifacts/hytail-*; do
             name=$(basename "$dir")
-            # Each artifact directory contains a single executable
             for exe in "$dir"/*; do
-              cp "$exe" "release/${exe##*/}"
+              cp "$exe" "release/${name}"
             done
           done
           # Publish exactly one checksum manifest for the complete release.
