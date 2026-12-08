@@ -167,20 +167,21 @@ jobs:
         with:
           pattern: hytail-*
           path: artifacts
-      - name: Create per-platform archives
+      - name: Publish individual binaries
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p release
           for dir in artifacts/hytail-*; do
             name=$(basename "$dir")
-            (cd "$dir" && zip -q -r "../../release/${name}.zip" .)
+            # Each artifact directory contains a single executable
+            for exe in "$dir"/*; do
+              cp "$exe" "release/${exe##*/}"
+            done
           done
           # Publish exactly one checksum manifest for the complete release.
-          # Individual build artifacts and platform archives carry no
-          # duplicate checksum files.
-          (cd release && sha256sum ./*.zip > SHA256SUMS)
+          (cd release && sha256sum ./hytail* > SHA256SUMS)
       - uses: softprops/action-gh-release@v2
         with:
-          files: release/*.zip
+          files: release/*
           generate_release_notes: true
