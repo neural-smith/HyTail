@@ -97,8 +97,8 @@ setup_desktop() {
     ca-certificates curl wget git unzip zip xz-utils tar python3 file \
     build-essential pkg-config cmake ninja-build clang lld libclang-dev \
     libx11-dev libxcursor-dev libxi-dev libxrandr-dev libxinerama-dev \
-    libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libgl1-mesa-dev \
-    libegl1-mesa-dev libssl-dev golang-go
+    libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+    libssl-dev golang-go
   if [[ ! -x "$CARGO_HOME/bin/rustup" ]]; then
     # Official rustup installer. Scoped to this private build toolchain.
     curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs \

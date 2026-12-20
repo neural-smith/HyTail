@@ -27,6 +27,19 @@ run *args='':
 # Shortcut for the development run command.
 alias dev := run
 
+# Build the desktop release binary on this host (no Distrobox).
+desktop:
+    cargo build --release -p hytail
+
+# Run the desktop GUI from source on this host.
+gui:
+    cargo run -p hytail
+
+# Build the signed Android release APK on this host.
+# Uses nix for the JDK when javac is not installed.
+apk:
+    if command -v javac >/dev/null; then bash scripts/android-build.sh apk; else nix shell nixpkgs#jdk17 -c bash scripts/android-build.sh apk; fi
+
 # Check Rust code using the managed toolchains.
 check:
     bash scripts/box.sh check

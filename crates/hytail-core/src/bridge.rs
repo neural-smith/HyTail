@@ -1,4 +1,10 @@
-use crate::{generic::{self, GenericInvite, Protocol}, invite::{self, BridgeInvite}, join_detect::JoinPreset, ports};
+use crate::{
+    generic::{self, GenericInvite, Protocol},
+    invite::{self, BridgeInvite},
+    join_detect::JoinPreset,
+    model::{Event, TunnelStats, Work},
+    ports,
+};
 use serde::Deserialize;
 use serde_json::Value;
 use std::{
@@ -10,20 +16,6 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-
-pub enum Event {
-    DetectedPreset(JoinPreset),
-    Ready { code: String, details: String },
-    Error(String),
-    Stopped,
-    Stats(TunnelStats),
-}
-
-pub enum Work {
-    HostHytale { original: Value, port: u16 },
-    HostGeneric { name: String, preset: String, protocol: Protocol, ports: Vec<u16>, target: Ipv4Addr },
-    JoinCode { input: String, preset: String, local_port: Option<Vec<u16>> },
-}
 
 pub fn spawn(work: Work, stop: Arc<AtomicBool>, tx: Sender<Event>) -> thread::JoinHandle<()> {
     thread::spawn(move || {
@@ -104,43 +96,6 @@ fn wait_for_ready<T: serde::de::DeserializeOwned>(file: &Path, child: &mut Child
 
 #[derive(Deserialize)] struct HostReady { address: String, ip: String }
 #[derive(Deserialize)] struct JoinReady { port: u16, ip: String, #[serde(default)] ports: Vec<u16>, #[serde(default, rename = "requestedPort")] requested_port: u16, #[serde(default, rename = "portChanged")] port_changed: bool }
-#[derive(Clone, Default, Debug, Deserialize)]
-#[serde(default)]
-pub struct ServiceProbe {
-    pub port: u16,
-    pub protocol: String,
-    pub status: String,
-}
-#[derive(Clone, Default, Debug, Deserialize)]
-#[serde(default)]
-pub struct TunnelStats {
-    pub phase: String,
-    pub last_error: String,
-    pub retry_attempt: u32,
-    pub retry_seconds: u32,
-    pub last_connected_unix: i64,
-    pub service_status: String,
-    pub service_ports: Vec<ServiceProbe>,
-    pub local_port_policy: String,
-    pub mode: String,
-    pub protocol: String,
-    pub target_ip: String,
-    pub remote_port: u16,
-    pub remote_ports: Vec<u16>,
-    pub local_ports: Vec<u16>,
-    pub tunnel_tx_packets: u64,
-    pub tunnel_rx_packets: u64,
-    pub tunnel_tx_bytes: u64,
-    pub tunnel_rx_bytes: u64,
-    pub active_flows: i64,
-    pub last_activity_unix: i64,
-    pub uptime_seconds: i64,
-    pub path: String,
-    pub direct_endpoint: String,
-    pub derp_region: String,
-    pub latency_ms: f64,
-    pub path_error: String,
-}
 fn emit_stats(path: &Path, tx: &Sender<Event>, last: &mut Option<Vec<u8>>) {
     let Ok(bytes) = fs::read(path) else { return; };
     if last.as_ref() == Some(&bytes) { return; }

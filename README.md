@@ -4,6 +4,15 @@ HyTail creates private TCP/UDP bridges for games and other services using [Tailc
 
 The desktop app is one executable for both GUI and CLI. An Android app is also available.
 
+## Project structure
+
+- `src/main.rs` - desktop entry: the GUI by default, the CLI with arguments.
+- `crates/hytail-core` - shared logic (invitations, ports, preset detection), the desktop Tailcat bridge and the CLI.
+- `crates/hytail-gui` - the single CPUI interface shared by the desktop window and the Android activity, the Catppuccin Latte/Mocha themes and the per-platform bridge session.
+- `android/` - Android project: the CPUI activity, the foreground service and signing.
+- `go-helper/` - the Go Tailcat bridge used by desktop and Android.
+- `nix/hytail-run.nix` - runtime libraries for a prebuilt binary on NixOS.
+
 ## Features
 
 - Presets for Hytale, Minecraft Java, Minecraft Bedrock and Terraria.
@@ -12,7 +21,7 @@ The desktop app is one executable for both GUI and CLI. An Android app is also a
 - Automatic invitation detection when joining.
 - Automatic fallback when a requested local port is occupied.
 - Connection diagnostics and automatic reconnection.
-- Catppuccin Mocha Sapphire desktop interface.
+- Catppuccin Latte and Mocha interface (one CPUI interface for desktop and Android).
 
 ## Use
 
@@ -66,6 +75,35 @@ just clean             # Remove generated build output
 ```
 
 Artifacts are written to `dist/`. See [Android build notes](android/README.md) for signing and installation details.
+
+Direct host builds (no Distrobox) work too:
+
+```sh
+just desktop           # Desktop release binary
+just gui               # Run the desktop GUI from source
+just apk               # Signed Android release APK (uses nix for the JDK if needed)
+```
+
+The resulting files are `dist/hytail-linux-x64` and
+`dist/HyTail-android-arm64-release.apk`. Install the APK with
+`adb install -r dist/HyTail-android-arm64-release.apk`.
+
+## Releases
+
+Pull requests run the fast CI: Go tests, Clippy, Rust tests and an Android
+library type check.
+
+Pushing a version tag builds and publishes everything:
+
+```sh
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+The release workflow builds Linux/Windows x64/ARM64 and the signed Android
+APK, then attaches them and a `SHA256SUMS` manifest to the GitHub release for
+the tag. The tag must match the version in `Cargo.toml` (for example `v1.0.1`
+for version `1.0.1`).
 
 ## License
 

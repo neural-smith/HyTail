@@ -1,11 +1,12 @@
-//! Console front end for the same bridge workers used by the egui application.
+//! Console front end for the same bridge workers used by the HyTail interface.
 //! One executable handles GUI (no args or `gui`) and CLI commands.
 //! On Windows it uses the console subsystem for reliable terminal output.
 use crate::{
-    bridge::{self, Event, Work},
+    bridge,
     generic::Protocol,
-    ports,
     invite,
+    model::{Event, Work},
+    ports,
 };
 use serde_json::Value;
 use std::{
@@ -214,9 +215,11 @@ fn prepare(cli: &CommandLine) -> Result<Work, String> {
     }
 }
 
-pub fn run_from(args: Vec<String>) -> Result<(), String> {
+/// Runs the CLI. `version` is the application's version, which the desktop
+/// entry point knows: this crate is only one part of the app.
+pub fn run_from(args: Vec<String>, version: &str) -> Result<(), String> {
     if args.len() == 1 && (args[0] == "--version" || args[0] == "-V") {
-        println!("HyTail {}", env!("CARGO_PKG_VERSION"));
+        println!("HyTail {version}");
         return Ok(());
     }
     if args.is_empty() || args.iter().any(|x| ["help", "-h", "--help"].contains(&x.as_str())) {
