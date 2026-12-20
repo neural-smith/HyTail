@@ -96,14 +96,14 @@ library type check.
 Pushing a version tag builds and publishes everything:
 
 ```sh
-git tag v1.0.1
-git push origin v1.0.1
+git tag v2.0.0
+git push origin v2.0.0
 ```
 
 The release workflow builds Linux/Windows x64/ARM64 and the signed Android
 APK, then attaches them and a `SHA256SUMS` manifest to the GitHub release for
-the tag. The tag must match the version in `Cargo.toml` (for example `v1.0.1`
-for version `1.0.1`).
+the tag. The tag must match the version in `Cargo.toml` (for example `v2.0.0`
+for version `2.0.0`).
 
 ## License
 
