@@ -343,6 +343,7 @@ impl App {
                     self.status.is_error = true;
                 }
                 Event::Stats(stats) => {
+                    let stats = *stats;
                     if !self.status.is_error {
                         self.status.line = match stats.phase.as_str() {
                             "connecting" => "Local ports reserved; connecting to peer...".into(),
@@ -384,9 +385,7 @@ impl App {
         let theme = ui.theme();
         if self.status.is_error {
             theme.danger
-        } else if self.bridge == Bridge::Stopping {
-            theme.warning
-        } else if self.status.stats.phase == "reconnecting" {
+        } else if self.bridge == Bridge::Stopping || self.status.stats.phase == "reconnecting" {
             theme.warning
         } else if matches!(self.status.stats.phase.as_str(), "online" | "hosting") {
             theme.success
@@ -476,10 +475,10 @@ impl App {
         ui.text("Service ports");
         ui.row().w_fill().gap(8).children(|ui| {
             ui.text_input(&mut self.form.port);
-            if let Some(default_port) = self.form.default_port() {
-                if ui.button("Use default").small().clicked() {
-                    self.form.port = default_port.to_string();
-                }
+            if let Some(default_port) = self.form.default_port()
+                && ui.button("Use default").small().clicked()
+            {
+                self.form.port = default_port.to_string();
             }
         });
         ui.text("Examples: 25566, 25567 or 25566-25568 (max 32 ports)").muted().text_sm();

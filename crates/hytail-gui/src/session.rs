@@ -244,7 +244,7 @@ mod android {
                     details: details(&value),
                 });
             }
-            events.push(Event::Stats(stats(&value)));
+            events.push(Event::Stats(Box::new(stats(&value))));
             events
         }
     }

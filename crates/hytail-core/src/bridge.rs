@@ -85,8 +85,10 @@ fn wait_for_ready<T: serde::de::DeserializeOwned>(file: &Path, child: &mut Child
     let deadline = Instant::now() + Duration::from_secs(40);
     while !stop.load(Ordering::Relaxed) {
         child.check_running()?;
-        if let Ok(bytes) = fs::read(file) {
-            if let Ok(value) = serde_json::from_slice::<T>(&bytes) { return Ok(Some(value)); }
+        if let Ok(bytes) = fs::read(file)
+            && let Ok(value) = serde_json::from_slice::<T>(&bytes)
+        {
+            return Ok(Some(value));
         }
         if Instant::now() >= deadline { return Err("Timed out connecting to Tailcat; inspect relay connectivity".into()); }
         thread::sleep(Duration::from_millis(100));
@@ -101,7 +103,7 @@ fn emit_stats(path: &Path, tx: &Sender<Event>, last: &mut Option<Vec<u8>>) {
     if last.as_ref() == Some(&bytes) { return; }
     if let Ok(stats) = serde_json::from_slice::<TunnelStats>(&bytes) {
         *last = Some(bytes);
-        let _ = tx.send(Event::Stats(stats));
+        let _ = tx.send(Event::Stats(Box::new(stats)));
     }
 }
 fn supervise(mut child: ChildProcess, stats_path: &Path, stop: &AtomicBool, tx: &Sender<Event>) -> Result<(), String> {
@@ -235,7 +237,7 @@ fn run_join(address: &str, remote_ports: &[u16], preferred_ports: &[u16], proto:
     ], dir.path())?;
     let Some(ready) = wait_for_ready::<JoinReady>(&ready_file, &mut child, stop)? else { return Ok(()); };
     let actual = if ready.ports.is_empty() { vec![ready.port] } else { ready.ports };
-    if actual.len() != remote_ports.len() || actual.iter().any(|p| *p == 0) {
+    if actual.len() != remote_ports.len() || actual.contains(&0) {
         return Err("Helper returned an invalid local port mapping".into());
     }
     if ready.port != actual[0] || (ready.requested_port != 0 && ready.requested_port != port) {

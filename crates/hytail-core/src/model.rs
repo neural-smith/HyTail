@@ -16,7 +16,7 @@ pub enum Event {
     Ready { code: String, details: String },
     Error(String),
     Stopped,
-    Stats(TunnelStats),
+    Stats(Box<TunnelStats>),
 }
 
 /// What to bridge.

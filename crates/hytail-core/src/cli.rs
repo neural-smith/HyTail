@@ -305,11 +305,11 @@ mod tests {
         let default = parse_options(&argv(&["host", "terraria"])).unwrap();
         assert!(matches!(prepare(&default).unwrap(), Work::HostGeneric {
             ref name, ref preset, ref ports, protocol: Protocol::Tcp, ..
-        } if name == "Terraria" && preset == "terraria" && ports.as_slice() == &[7777]));
+        } if name == "Terraria" && preset == "terraria" && ports.as_slice() == [7777]));
         let custom = parse_options(&argv(&["host", "terraria", "--port", "7777-7779"])).unwrap();
         assert!(matches!(prepare(&custom).unwrap(), Work::HostGeneric {
             ref ports, protocol: Protocol::Tcp, ..
-        } if ports.as_slice() == &[7777, 7778, 7779]));
+        } if ports.as_slice() == [7777, 7778, 7779]));
         let invalid = parse_options(&argv(&["host", "terraria", "--protocol", "udp"])).unwrap();
         assert!(prepare(&invalid).is_err());
         let join = parse_options(&argv(&["join", "terraria", "--code", "TCBR1:example"])).unwrap();
