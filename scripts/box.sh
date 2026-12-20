@@ -44,7 +44,8 @@ clean() {
   for item in \
     "$ROOT/dist" "$ROOT/target" "$ROOT/.android-build" \
     "$ROOT/android/.gradle" "$ROOT/android/.cxx" "$ROOT/android/build" \
-    "$ROOT/android/app/build" "$ROOT/android/app/libs/hytail.aar"; do
+    "$ROOT/android/app/build" "$ROOT/android/app/libs/hytail.aar" \
+    "$ROOT/android/app/src/main/jniLibs"; do
     if [[ -e "$item" ]]; then rm -rf -- "$item"; echo "Removed ${item#"$ROOT"/}"; fi
   done
   echo 'Project outputs removed; cached tools and release signing identity preserved.'

@@ -57,13 +57,14 @@ impl GenericInvite {
     pub fn validate(&self) -> Result<(), String> {
         if self.version != 1 { return Err("Unsupported generic invite version".into()); }
         if self.port == 0 { return Err("Invalid destination port".into()); }
-        if !self.ports.is_empty() {
-            if self.ports.len() < 2 || self.ports.len() > crate::ports::MAX_PORTS
+        if !self.ports.is_empty()
+            && (self.ports.len() < 2
+                || self.ports.len() > crate::ports::MAX_PORTS
                 || self.ports[0] != self.port
-                || self.ports.iter().any(|p| *p == 0)
-                || self.ports.windows(2).any(|w| w[0] >= w[1]) {
-                return Err("Invalid, duplicated, or unsorted RemotePorts".into());
-            }
+                || self.ports.contains(&0)
+                || self.ports.windows(2).any(|w| w[0] >= w[1]))
+        {
+            return Err("Invalid, duplicated, or unsorted RemotePorts".into());
         }
         if !self.address.starts_with("tc") || self.address.len() > 8192
             || self.address.chars().any(char::is_whitespace) {

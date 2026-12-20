@@ -1,0 +1,61 @@
+name: CI
+
+# Fast feedback for pull requests and main: no cross builds, no packaging.
+# Release artifacts are built by release.yml when a tag is pushed.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: aarch64-linux-android
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go-helper/go.mod
+          cache: true
+          cache-dependency-path: go-helper/go.mod
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ci
+
+      - name: Linux GUI development libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libx11-dev libxcursor-dev libxi-dev libxrandr-dev libxinerama-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
+
+      - name: Go tests
+        working-directory: go-helper
+        run: go test -mod=mod ./...
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets
+
+      - name: Rust tests
+        env:
+          # Unit tests do not launch the embedded helper.
+          HYTAIL_SKIP_EMBED_HELPER: "1"
+        run: cargo test --workspace
+
+      - name: Android library check
+        # The Android code is cfg-gated, so type-check it without the full APK.
+        run: cargo check -p hytail-gui --lib --target aarch64-linux-android

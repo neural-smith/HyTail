@@ -1,6 +1,9 @@
 # Android
 
-HyTail for Android runs the bridge in a foreground service. It supports the same invitation formats as the desktop app and currently builds for ARM64.
+HyTail for Android draws its interface with CPUI in Rust (`dev.cpui.CpuiActivity`
+hosting `libhytail_gui.so`) and runs the bridge in a Java foreground service. It
+supports the same invitation formats as the desktop app and currently builds for
+ARM64.
 
 ## Build and install
 

@@ -6,8 +6,9 @@ use std::{env, fs, io::Write, path::PathBuf, process::Command};
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    // Watch the whole module, including portset, invitedns and future packages.
-    println!("cargo:rerun-if-changed=go-helper");
+    // Watch the whole module, including portset, invitedns and future
+    // packages. go-helper lives at the workspace root.
+    println!("cargo:rerun-if-changed=../../go-helper");
     println!("cargo:rerun-if-env-changed=UPX");
     println!("cargo:rerun-if-env-changed=TAILCAT_SKIP_UPX");
     println!("cargo:rerun-if-env-changed=HYTAIL_SKIP_EMBED_HELPER");
@@ -15,6 +16,11 @@ fn main() {
 }
 
 fn prepare() -> Result<(), Box<dyn std::error::Error>> {
+    // Android runs the bridge in a Java foreground service over the gomobile
+    // AAR; the embedded helper is only built for desktop targets.
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        return Ok(());
+    }
     let target = env::var("TARGET")?;
     let (os, arch, name) = match target.as_str() {
         "x86_64-unknown-linux-gnu" => ("linux", "amd64", "hytail-helper"),
@@ -38,7 +44,7 @@ fn prepare() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     let executable = output.join(name);
-    let module = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?).join("go-helper");
+    let module = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?).join("../../go-helper");
     // Go 1.27.1+ is required at build time for the pinned Tailcat v0.7.0 module.
     // The Go linker produces a standalone helper: Go is not needed to run the GUI.
     let result = Command::new("go")

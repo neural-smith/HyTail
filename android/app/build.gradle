@@ -31,11 +31,28 @@ if (appVersionCode > 2100000000) {
     throw new GradleException("Derived Android versionCode exceeds the Play Store limit: ${appVersionCode}")
 }
 
+// CPUI ships its Android activity and input view as Java sources inside the
+// crate, so they are compiled with the app. `cargo metadata` finds the crate
+// wherever the registry or a vendored copy puts it.
+def cpuiMetadata = providers.exec {
+    commandLine 'cargo', 'metadata', '--format-version', '1'
+    workingDir rootProject.file('..')
+}.standardOutput.asText.get()
+def cpuiPackage = new groovy.json.JsonSlurper().parseText(cpuiMetadata)
+        .packages.find { it.name == 'cpui' }
+if (cpuiPackage == null) {
+    throw new GradleException('cpui crate not found; run cargo fetch first')
+}
+def cpuiJava = new File(new File(cpuiPackage.manifest_path as String).parentFile, 'android/java')
+
 android {
     namespace 'org.hytail.app'
     compileSdk 35
     sourceSets {
-        main { assets.srcDirs += ['../../licenses'] }
+        main {
+            assets.srcDirs += ['../../licenses']
+            java.srcDirs += [cpuiJava]
+        }
     }
     defaultConfig {
         applicationId 'org.hytail.app'

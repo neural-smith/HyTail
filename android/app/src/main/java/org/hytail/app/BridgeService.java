@@ -79,7 +79,7 @@ public final class BridgeService extends Service {
         try { Mobile.invoke("NetworkChanged"); } catch (Exception ignored) { }
     }
     private Notification makeNotification(String text) {
-        Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent open = new Intent(this, dev.cpui.CpuiActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent openPi = PendingIntent.getActivity(this, 0, open,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Intent stopIntent = new Intent(this, BridgeService.class).setAction(STOP);

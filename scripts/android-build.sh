@@ -15,7 +15,8 @@ select_data_dir() {
 }
 SDK="${ANDROID_HOME:-$(select_data_dir android-sdk)}"
 SDK_TOOLS="$SDK/cmdline-tools/latest/bin"
-NDK_VERSION="27.0.12077973"
+# CPUI needs NDK r28 or newer for 16 KB-aligned native libraries.
+NDK_VERSION="28.2.13676358"
 GRADLE_VERSION="8.11.1"
 GO_TOOLCHAIN="go1.27.1"
 MOBILE_VERSION="v0.0.0-20261011034528-197770444867"
@@ -36,11 +37,12 @@ export PATH="$GOPATH/bin:$SDK_TOOLS:$SDK/platform-tools:$PATH"
 fail() { echo "ERROR: $*" >&2; exit 1; }
 
 install_deps() {
-  command -v apt-get >/dev/null 2>&1 || fail 'Android setup needs an Ubuntu Distrobox (apt-get).'
-  # Avoid apt when the shared Distrobox has already been prepared.
+  # Avoid apt when every tool is already on PATH, as in a prepared Distrobox
+  # or a nix shell on another distribution.
   if command -v javac >/dev/null && command -v keytool >/dev/null && command -v go >/dev/null && command -v unzip >/dev/null && command -v openssl >/dev/null; then
     return
   fi
+  command -v apt-get >/dev/null 2>&1 || fail 'Android setup needs an Ubuntu Distrobox (apt-get) or the tools on PATH (for example from nix).'
   sudo apt-get update
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
     ca-certificates curl wget unzip zip python3 openjdk-17-jdk-headless \
@@ -86,7 +88,12 @@ setup() {
     go install "golang.org/x/mobile/cmd/gobind@${MOBILE_VERSION}"
     gomobile init
   fi
-  echo "Android SDK/NDK, Gradle, gomobile ready ($(go version))."
+  # The CPUI interface is a Rust cdylib loaded by the Android activity.
+  rustup target add aarch64-linux-android
+  if ! command -v cargo-ndk >/dev/null 2>&1; then
+    cargo install cargo-ndk --locked
+  fi
+  echo "Android SDK/NDK, Gradle, gomobile, cargo-ndk ready ($(go version))."
 }
 
 ensure_signing() {
@@ -131,7 +138,7 @@ ensure_signing() {
 }
 
 build() {
-  if ! command -v gomobile >/dev/null || ! command -v gobind >/dev/null || \
+  if ! command -v gomobile >/dev/null || ! command -v gobind >/dev/null || ! command -v cargo-ndk >/dev/null || \
      [[ ! -x "$GRADLE_HOME/bin/gradle" || ! -x "$SDK_TOOLS/sdkmanager" || ! -d "$ANDROID_NDK_HOME" ]]; then
     echo 'Android prerequisites missing; provisioning the shared Distrobox...'
     setup
@@ -155,6 +162,17 @@ build() {
   if ! unzip -Z -1 "$ROOT/.android-build/aar-classes.jar" | grep -Fx 'org/hytail/androidbridge/Androidbridge.class' >/dev/null; then
     fail 'Unexpected gomobile Java package/class in AAR.'
   fi
+
+  # The CPUI interface: one Rust cdylib loaded by dev.cpui.CpuiActivity.
+  # build.rs skips the embedded desktop helper for Android targets.
+  rm -rf -- "$ROOT/android/app/src/main/jniLibs"
+  (
+    cd "$ROOT"
+    cargo ndk -t arm64-v8a --platform 26 -o android/app/src/main/jniLibs \
+      build --release -p hytail-gui --lib
+  )
+  [[ -s "$ROOT/android/app/src/main/jniLibs/arm64-v8a/libhytail_gui.so" ]] || \
+    fail 'cargo ndk did not produce libhytail_gui.so'
 
   "$GRADLE_HOME/bin/gradle" --no-daemon -p "$ROOT/android" :app:assembleRelease
   local source="$ROOT/android/app/build/outputs/apk/release/app-release.apk"

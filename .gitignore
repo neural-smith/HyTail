@@ -12,6 +12,8 @@
 
 # Generated Android native binding and local SDK configuration
 /android/app/libs/*.aar
+/android/app/libs/*.jar
+/android/app/src/main/jniLibs/
 /android/local.properties
 
 # Android release signing material (never commit keys or passwords)

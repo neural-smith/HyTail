@@ -19,10 +19,13 @@ pub fn decode_hytale(code: &str) -> R<Value> {
             1 => ZlibDecoder::new(payload.as_slice()).take(MAX_DECODED_BYTES + 1).read_to_end(&mut output),
             _ => { output = payload.clone(); Ok(output.len()) }
         };
-        if result.is_ok() && (output.len() as u64) <= MAX_DECODED_BYTES {
-            if let Ok(parsed) = serde_json::from_slice::<Value>(&output) {
-                if parsed.get("Candidates").is_some_and(Value::is_array) { data = Some(parsed); break; }
-            }
+        if result.is_ok()
+            && (output.len() as u64) <= MAX_DECODED_BYTES
+            && let Ok(parsed) = serde_json::from_slice::<Value>(&output)
+            && parsed.get("Candidates").is_some_and(Value::is_array)
+        {
+            data = Some(parsed);
+            break;
         }
     }
     data.ok_or_else(|| "Invalid Hytale share code (Base64 / raw DEFLATE / JSON)".into())

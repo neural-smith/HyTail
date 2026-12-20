@@ -9,6 +9,7 @@ HyTail uses these principal third-party components:
 |---|---|---|
 | Tailcat | BSD-3-Clause | https://github.com/tailscale/tailcat |
 | Go runtime | BSD-3-Clause | https://go.dev/LICENSE |
+| CPUI (desktop and Android interface) | Apache-2.0 | https://github.com/DEEIX-AI/cpui |
 | Rust dependencies | See each package's declared license | https://crates.io/ |
 
 Third-party components retain their own licenses. Their source repositories contain the applicable license texts and notices. This file is an attribution summary, not a replacement for those licenses.
