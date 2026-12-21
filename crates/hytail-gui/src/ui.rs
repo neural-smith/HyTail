@@ -743,7 +743,7 @@ impl App {
                 crate::platform::open_url("https://github.com/tailscale/tailcat");
             }
             if ui.button("Third-party notices and dependency attribution").link().clicked() {
-                crate::platform::open_url("https://github.com/fptbb/hytail/blob/main/THIRD_PARTY_LICENSES.md");
+                crate::platform::open_url("https://github.com/neural-smith/HyTail/blob/main/THIRD_PARTY_LICENSES.md");
             }
             ui.text("Third-party components retain their own licenses.").text_sm().muted();
             ui.row().w_fill().justify_end().children(|ui| {
