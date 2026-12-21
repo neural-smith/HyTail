@@ -288,3 +288,33 @@ jobs:
           tag_name: ${{ inputs.tag || github.ref_name }}
           files: release/*
           generate_release_notes: true
+
+  notify-flatpak-repo:
+    name: Notify flatpak-repo
+    needs: [publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Send update-aetherpak dispatch
+        shell: bash
+        env:
+          FLATPAK_REPO_PAT: ${{ secrets.FLATPAK_REPO_PAT }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$FLATPAK_REPO_PAT" ]]; then
+            echo '::error::FLATPAK_REPO_PAT is not configured; cannot notify flatpak-repo.'
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          # --fail-with-body: a rejected dispatch (bad or expired PAT, no repo
+          # access) must fail the job instead of printing success.
+          curl --fail-with-body -sS -X POST \
+            "https://api.github.com/repos/neural-smith/flatpak-repo/dispatches" \
+            -H "Authorization: Bearer ${FLATPAK_REPO_PAT}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -d "{\"event_type\": \"update-aetherpak\", \"client_payload\": {\"app\": \"HyTail\", \"version\": \"${VERSION}\", \"tag\": \"${TAG}\"}}"
+          echo "Dispatched update-aetherpak to flatpak-repo for HyTail ${VERSION}"

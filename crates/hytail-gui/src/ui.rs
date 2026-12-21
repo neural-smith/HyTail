@@ -270,6 +270,8 @@ pub struct App {
     bridge: Bridge,
     status: Status,
     session: Session,
+    /// A Ctrl+V fallback ran in this frame; CPUI may build the frame twice.
+    paste_handled: bool,
 }
 
 impl Default for App {
@@ -279,6 +281,7 @@ impl Default for App {
             bridge: Bridge::Idle,
             status: Status::default(),
             session: Session::default(),
+            paste_handled: false,
         }
     }
 }
@@ -465,7 +468,8 @@ impl App {
     fn host_fields(&mut self, ui: &mut Ui<'_>) {
         if self.form.preset == Preset::Generic {
             ui.text("Service name");
-            ui.text_input(&mut self.form.label);
+            let input = ui.text_input(&mut self.form.label).response();
+            text_extras(ui, &input, &mut self.form.label, &mut self.paste_handled);
             ui.text("Protocol");
             ui.select(
                 &mut self.form.protocol,
@@ -474,7 +478,8 @@ impl App {
         }
         ui.text("Service ports");
         ui.row().w_fill().gap(8).children(|ui| {
-            ui.text_input(&mut self.form.port);
+            let input = ui.text_input(&mut self.form.port).response();
+            text_extras(ui, &input, &mut self.form.port, &mut self.paste_handled);
             if let Some(default_port) = self.form.default_port()
                 && ui.button("Use default").small().clicked()
             {
@@ -483,7 +488,8 @@ impl App {
         });
         ui.text("Examples: 25566, 25567 or 25566-25568 (max 32 ports)").muted().text_sm();
         ui.text("Destination IP on this computer");
-        ui.text_input(&mut self.form.target);
+        let input = ui.text_input(&mut self.form.target).response();
+        text_extras(ui, &input, &mut self.form.target, &mut self.paste_handled);
         ui.text("Use 127.0.0.1 or an assigned private IPv4. Only this exact service is exposed.")
             .muted()
             .text_sm();
@@ -496,18 +502,23 @@ impl App {
             "Paste the original Hytale multiplayer code"
         };
         ui.text(prompt);
-        let edited = ui
+        let input = ui
             .text_input(&mut self.form.input)
             .multiline(4)
             .mono()
             .placeholder("Paste your bridge invitation")
-            .changed();
-        if edited {
+            .response();
+        text_extras(ui, &input, &mut self.form.input, &mut self.paste_handled);
+        if input.changed() {
             self.form.recognize_join_input();
         }
         if self.form.side == Side::Join {
             ui.text("Local ports (optional)");
-            ui.text_input(&mut self.form.local_port).placeholder("Automatic / start port / list");
+            let input = ui
+                .text_input(&mut self.form.local_port)
+                .placeholder("Automatic / start port / list")
+                .response();
+            text_extras(ui, &input, &mut self.form.local_port, &mut self.paste_handled);
         }
     }
 
@@ -589,7 +600,7 @@ impl App {
             };
             ui.text(title).font_bold();
             if ui.button("Copy").clicked() {
-                ui.copy_text(self.status.output.clone());
+                crate::clipboard::write_text(ui, &self.status.output);
             }
         });
         ui.rich_text::<()>(|run| {
@@ -767,6 +778,86 @@ impl cpui::App for App {
             ui.request_repaint_after(Duration::from_millis(250));
         }
     }
+}
+
+/// Ctrl+V fallback: CPUI reads the clipboard through X11 on Linux, so under
+/// native Wayland the shortcut pastes nothing. When a paste was requested
+/// this frame, CPUI had no clipboard text, and this input has focus, insert
+/// the text from the Wayland clipboard instead.
+fn paste_fallback(ui: &mut Ui<'_>, input: &cpui::Response, handled: &mut bool) {
+    let paste = ui.input().shortcuts.iter().any(|shortcut| {
+        shortcut.key == cpui::KeyCode::Char('v') && shortcut.mods.ctrl && !shortcut.mods.alt
+    });
+    if !paste {
+        *handled = false;
+        return;
+    }
+    // The same shortcut is still in the input when the frame is built a
+    // second time; paste only once.
+    if *handled || !input.focused() || ui.clipboard_text().is_some() {
+        return;
+    }
+    let Some(text) = crate::clipboard::read_text(ui) else {
+        return;
+    };
+    let range = ui
+        .text_selection(input)
+        .map(|selection| selection.range())
+        .unwrap_or(0..0);
+    ui.replace_text(input, range, &text);
+    *handled = true;
+}
+
+/// The text input's own edit menu.
+///
+/// CPUI's built-in menu pastes through X11 on Linux, which cannot see the
+/// Wayland clipboard, so on Linux the menu is replaced with one that uses the
+/// same Wayland-aware helper as the shortcut fallback. The framework drops its
+/// menu for a widget the app gives a context menu.
+#[cfg(target_os = "linux")]
+fn text_menu(ui: &mut Ui<'_>, input: &cpui::Response, value: &mut str) {
+    ui.context_menu(input).children(|ui| {
+        let range = ui.text_selection(input).map(|selection| selection.range());
+        let selected = range.as_ref().is_some_and(|range| !range.is_empty());
+        if ui.menu_item("Cut").disabled(!selected).clicked()
+            && let Some(range) = range.clone()
+        {
+            let text = value[range.clone()].to_owned();
+            crate::clipboard::write_text(ui, &text);
+            ui.replace_text(input, range, "");
+        }
+        if ui.menu_item("Copy").disabled(!selected).clicked()
+            && let Some(range) = range.clone()
+        {
+            let text = value[range].to_owned();
+            crate::clipboard::write_text(ui, &text);
+        }
+        if ui.menu_item("Paste").clicked()
+            && let Some(text) = crate::clipboard::read_text(ui)
+        {
+            let range = range.unwrap_or(value.len()..value.len());
+            ui.replace_text(input, range, &text);
+        }
+        ui.menu_separator();
+        if ui.menu_item("Select all").clicked() {
+            ui.select_text(input, 0..value.len());
+        }
+    });
+}
+
+/// Extra handling for a text input on every platform: the paste fallback, and
+/// on Linux the edit menu that pastes through the same path.
+fn text_extras(
+    ui: &mut Ui<'_>,
+    input: &cpui::Response,
+    value: &mut str,
+    handled: &mut bool,
+) {
+    paste_fallback(ui, input, handled);
+    #[cfg(target_os = "linux")]
+    text_menu(ui, input, value);
+    #[cfg(not(target_os = "linux"))]
+    let _ = value;
 }
 
 /// One `key: value` row of the diagnostics dialog.

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.neural_smith.HyTail</id>
+  <name>HyTail</name>
+  <summary>Private TCP/UDP bridges over Tailcat</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>
+      HyTail creates private TCP/UDP bridges for games and other services using
+      Tailcat, without router configuration or a VPN.
+    </p>
+    <p>
+      It includes presets for Hytale, Minecraft Java, Minecraft Bedrock and
+      Terraria, generic TCP/UDP forwarding, automatic invitation detection and
+      connection diagnostics.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.neural_smith.HyTail.desktop</launchable>
+  <url type="homepage">https://github.com/neural-smith/HyTail</url>
+  <url type="bugtracker">https://github.com/neural-smith/HyTail/issues</url>
+  <developer id="org.neural_smith">
+    <name>Neural Smith</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="2.0.0" date="2026-12-20"/>
+  </releases>
+</component>

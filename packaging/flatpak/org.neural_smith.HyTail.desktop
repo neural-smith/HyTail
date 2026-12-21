@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=HyTail
+GenericName=Port Bridge
+Comment=Private TCP/UDP bridges over Tailcat
+Exec=hytail
+Icon=org.neural_smith.HyTail
+Terminal=false
+Categories=Network;Utility;
+Keywords=tailscale;tailcat;bridge;port;forward;minecraft;hytale;terraria;
+StartupNotify=true

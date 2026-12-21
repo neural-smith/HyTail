@@ -5,6 +5,7 @@
 
 #[cfg(target_os = "android")]
 pub mod android;
+pub mod clipboard;
 pub mod platform;
 pub mod session;
 pub mod theme;
@@ -20,6 +21,7 @@ pub fn run() -> Result<(), cpui::Error> {
         Options::new("HyTail")
             .size(690, 540)
             .min_size(520, 410)
+            .app_id("org.neural_smith.HyTail")
             .themes(light, dark),
         ui::App::default(),
     )
@@ -31,7 +33,10 @@ pub fn run() -> Result<(), cpui::Error> {
 fn android_main(android: cpui::AndroidApp) {
     android::init(&android);
     let (light, dark) = theme::themes();
-    if let Err(error) = cpui::run(android, Options::new("HyTail").themes(light, dark), ui::App::default()) {
+    let options = Options::new("HyTail")
+        .app_id("org.neural_smith.HyTail")
+        .themes(light, dark);
+    if let Err(error) = cpui::run(android, options, ui::App::default()) {
         eprintln!("HyTail: {error}");
     }
 }

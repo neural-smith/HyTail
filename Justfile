@@ -40,6 +40,14 @@ gui:
 apk:
     if command -v javac >/dev/null; then bash scripts/android-build.sh apk; else nix shell nixpkgs#jdk17 -c bash scripts/android-build.sh apk; fi
 
+# Build the Flatpak bundle on this host (needs flatpak-builder).
+flatpak:
+    bash scripts/build-flatpak.sh
+
+# Regenerate the Flatpak manifest's cargo sources from Cargo.lock.
+flatpak-sources:
+    bash scripts/flatpak/update-cargo-sources.sh
+
 # Check Rust code using the managed toolchains.
 check:
     bash scripts/box.sh check

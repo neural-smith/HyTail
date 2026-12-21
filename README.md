@@ -10,6 +10,7 @@ The desktop app is one executable for both GUI and CLI. An Android app is also a
 - `crates/hytail-core` - shared logic (invitations, ports, preset detection), the desktop Tailcat bridge and the CLI.
 - `crates/hytail-gui` - the single CPUI interface shared by the desktop window and the Android activity, the Catppuccin Latte/Mocha themes and the per-platform bridge session.
 - `android/` - Android project: the CPUI activity, the foreground service and signing.
+- `packaging/flatpak/` - the Flatpak manifest, desktop entry, metainfo and icons.
 - `go-helper/` - the Go Tailcat bridge used by desktop and Android.
 - `nix/hytail-run.nix` - runtime libraries for a prebuilt binary on NixOS.
 
@@ -57,6 +58,7 @@ Share the generated invitation only with people you trust. It grants access to t
 - Large UDP packets may exceed Tailcat's 1232-byte payload limit.
 - Minecraft Bedrock may use additional dynamic gameplay ports; the preset does not discover or forward those automatically.
 - Android runs the bridge as a foreground service. Android may still stop it under system power or resource policies.
+- On Linux Wayland, CPUI's own clipboard path goes through X11 and cannot see text copied from Wayland apps. HyTail falls back to the Wayland clipboard for Ctrl+V in its text inputs, and its "Paste from clipboard" and "Copy" buttons use it directly.
 
 Advanced users can also join with a domain configured with HyTail's SRV/TXT DNS invitation records. Do not publish an invitation in public DNS: it is a connection secret.
 
@@ -88,6 +90,22 @@ The resulting files are `dist/hytail-linux-x64` and
 `dist/HyTail-android-arm64-release.apk`. Install the APK with
 `adb install -r dist/HyTail-android-arm64-release.apk`.
 
+Flatpak:
+
+```sh
+just flatpak           # Bundle in dist/packages/ (needs flatpak-builder)
+just flatpak-sources   # Regenerate the manifest after Cargo.lock changes
+```
+
+HyTail is also published through the neural-smith AetherPak repository
+(`org.neural_smith.HyTail`, branch `stable`). Once published, install and
+update it with:
+
+```sh
+flatpak install --user https://neural-smith.github.io/flatpak-repo/refs/org.neural_smith.HyTail-stable.flatpakref
+flatpak update --user org.neural_smith.HyTail
+```
+
 ## Releases
 
 Pull requests run the fast CI: Go tests, Clippy, Rust tests and an Android
@@ -101,8 +119,9 @@ git push origin v2.0.0
 ```
 
 The release workflow builds Linux/Windows x64/ARM64 and the signed Android
-APK, then attaches them and a `SHA256SUMS` manifest to the GitHub release for
-the tag. The tag must match the version in `Cargo.toml` (for example `v2.0.0`
+APK, attaches them and a `SHA256SUMS` manifest to the GitHub release for the
+tag, and notifies `neural-smith/flatpak-repo`, which rebuilds and publishes the
+Flatpak. The tag must match the version in `Cargo.toml` (for example `v2.0.0`
 for version `2.0.0`).
 
 ## License

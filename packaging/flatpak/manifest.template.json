@@ -1,0 +1,40 @@
+{
+  "app-id": "org.neural_smith.HyTail",
+  "branch": "stable",
+  "runtime": "org.freedesktop.Platform",
+  "runtime-version": "26.08",
+  "sdk": "org.freedesktop.Sdk",
+  "sdk-extensions": [
+    "org.freedesktop.Sdk.Extension.rust-stable",
+    "org.freedesktop.Sdk.Extension.golang"
+  ],
+  "command": "hytail",
+  "finish-args": [
+    "--share=ipc",
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--share=network"
+  ],
+  "modules": [
+    {
+      "name": "hytail",
+      "buildsystem": "simple",
+      "build-commands": [
+        ". /usr/lib/sdk/rust-stable/enable.sh && . /usr/lib/sdk/golang/enable.sh && mkdir -p .cargo .gopath .gocache && printf '[source.crates-io]\\nreplace-with = \"vendored-sources\"\\n[source.vendored-sources]\\ndirectory = \"%s/cargo/vendor\"\\n' \"$PWD\" > .cargo/config.toml && CARGO_HOME=$PWD/.cargo-home GOPATH=$PWD/.gopath GOCACHE=$PWD/.gocache GOMODCACHE=$PWD/.gopath/pkg/mod cargo build --release --offline --locked -p hytail",
+        "install -Dm755 target/release/hytail /app/bin/hytail",
+        "install -Dm644 packaging/flatpak/org.neural_smith.HyTail.desktop /app/share/applications/org.neural_smith.HyTail.desktop",
+        "install -Dm644 packaging/flatpak/org.neural_smith.HyTail.metainfo.xml /app/share/metainfo/org.neural_smith.HyTail.metainfo.xml",
+        "install -Dm644 packaging/flatpak/icons/org.neural_smith.HyTail.svg /app/share/icons/hicolor/scalable/apps/org.neural_smith.HyTail.svg",
+        "install -Dm644 packaging/flatpak/icons/org.neural_smith.HyTail-256.png /app/share/icons/hicolor/256x256/apps/org.neural_smith.HyTail.png",
+        "install -Dm644 LICENSE /app/share/licenses/org.neural_smith.HyTail/LICENSE"
+      ],
+      "sources": [
+        {
+          "type": "dir",
+          "path": "../.."
+        },
+        "__CARGO_SOURCES__"
+      ]
+    }
+  ]
+}
