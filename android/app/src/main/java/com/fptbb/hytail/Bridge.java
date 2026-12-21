@@ -1,4 +1,4 @@
-package org.hytail.app;
+package com.fptbb.hytail;
 
 import android.Manifest;
 import android.app.Activity;

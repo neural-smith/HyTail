@@ -1,4 +1,4 @@
-package org.hytail.app;
+package com.fptbb.hytail;
 
 import android.app.*;
 import android.content.*;
@@ -12,9 +12,9 @@ import java.util.concurrent.Executors;
 
 /** Foreground service: bridge remains active when Activity is dismissed. */
 public final class BridgeService extends Service {
-    static final String START_HOST = "org.hytail.START_HOST";
-    static final String START_JOIN = "org.hytail.START_JOIN";
-    static final String STOP = "org.hytail.STOP";
+    static final String START_HOST = "com.fptbb.hytail.START_HOST";
+    static final String START_JOIN = "com.fptbb.hytail.START_JOIN";
+    static final String STOP = "com.fptbb.hytail.STOP";
     private static final String CHANNEL = "hytail_bridge";
     private static final int NOTIFICATION_ID = 103;
     private final ExecutorService worker = Executors.newCachedThreadPool();

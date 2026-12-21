@@ -158,11 +158,11 @@ build() {
     cd "$temp"
     go get -tool "golang.org/x/mobile/cmd/gobind@${MOBILE_VERSION}"
     go mod tidy
-    gomobile bind -target=android/arm64 -androidapi=26 -javapkg=org.hytail \
+    gomobile bind -target=android/arm64 -androidapi=26 -javapkg=com.fptbb \
       -ldflags='-s -w' -o "$ROOT/android/app/libs/hytail.aar" ./androidbridge
   )
   unzip -p "$ROOT/android/app/libs/hytail.aar" classes.jar > "$ROOT/.android-build/aar-classes.jar"
-  if ! unzip -Z -1 "$ROOT/.android-build/aar-classes.jar" | grep -Fx 'org/hytail/androidbridge/Androidbridge.class' >/dev/null; then
+  if ! unzip -Z -1 "$ROOT/.android-build/aar-classes.jar" | grep -Fx 'com/fptbb/androidbridge/Androidbridge.class' >/dev/null; then
     fail 'Unexpected gomobile Java package/class in AAR.'
   fi
 

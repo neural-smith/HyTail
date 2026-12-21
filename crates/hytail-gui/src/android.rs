@@ -11,7 +11,7 @@ use jni::{
     Env, JavaVM,
 };
 
-const FACADE: &str = "org.hytail.app.Bridge";
+const FACADE: &str = "com.fptbb.hytail.Bridge";
 
 static APP: OnceLock<cpui::AndroidApp> = OnceLock::new();
 

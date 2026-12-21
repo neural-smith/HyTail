@@ -1,11 +1,11 @@
-package org.hytail.app;
+package com.fptbb.hytail;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 
 /** Invocation by name keeps the UI independent of gomobile's naming conventions. */
 final class Mobile {
-    private static final String BINDING = "org.hytail.androidbridge.Androidbridge";
+    private static final String BINDING = "com.fptbb.androidbridge.Androidbridge";
     private Mobile() {}
     static String invoke(String name, String... values) throws Exception {
         Class<?> binding = Class.forName(BINDING);
