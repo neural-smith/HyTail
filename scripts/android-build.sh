@@ -151,6 +151,9 @@ build() {
   mkdir -p "$temp" "$ROOT/android/app/libs" "$ROOT/dist"
   # Copy the complete module so relative internal imports (such as portset) resolve.
   cp -a "$ROOT/go-helper/." "$temp/"
+  # gomobile edits go.mod and checks the module graph, which vendor mode hides
+  # (vendor/modules.txt has no x/mobile tool module). This build has network.
+  rm -rf -- "$temp/vendor"
   (
     cd "$temp"
     go get -tool "golang.org/x/mobile/cmd/gobind@${MOBILE_VERSION}"
