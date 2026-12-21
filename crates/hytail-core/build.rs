@@ -47,8 +47,10 @@ fn prepare() -> Result<(), Box<dyn std::error::Error>> {
     let module = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?).join("../../go-helper");
     // Go 1.27.1+ is required at build time for the pinned Tailcat v0.7.0 module.
     // The Go linker produces a standalone helper: Go is not needed to run the GUI.
+    // go-helper/vendor is committed, so the default module mode builds offline;
+    // Flatpak sandboxes cannot reach the host's DNS resolver.
     let result = Command::new("go")
-        .args(["build", "-mod=mod", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o"])
+        .args(["build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o"])
         .arg(&executable).arg(".")
         .current_dir(module)
         .env("CGO_ENABLED", "0")
