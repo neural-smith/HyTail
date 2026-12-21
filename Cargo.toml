@@ -4,7 +4,7 @@ members = ["crates/hytail-core", "crates/hytail-gui"]
 
 [package]
 name = "hytail"
-version = "2.1.2"
+version = "2.1.3"
 edition = "2024"
 description = "HyTail - private TCP/UDP bridges with Hytale, Minecraft, and Terraria presets"
 license = "MIT"
