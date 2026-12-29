@@ -270,8 +270,8 @@ pub struct App {
     bridge: Bridge,
     status: Status,
     session: Session,
-    /// A Ctrl+V fallback ran in this frame; CPUI may build the frame twice.
-    paste_handled: bool,
+    /// A clipboard shortcut was handled this frame; CPUI may build it twice.
+    clipboard_handled: bool,
 }
 
 impl Default for App {
@@ -281,7 +281,7 @@ impl Default for App {
             bridge: Bridge::Idle,
             status: Status::default(),
             session: Session::default(),
-            paste_handled: false,
+            clipboard_handled: false,
         }
     }
 }
@@ -468,8 +468,9 @@ impl App {
     fn host_fields(&mut self, ui: &mut Ui<'_>) {
         if self.form.preset == Preset::Generic {
             ui.text("Service name");
+            let before = snapshot_for_shortcut(ui, &self.form.label);
             let input = ui.text_input(&mut self.form.label).response();
-            text_extras(ui, &input, &mut self.form.label, &mut self.paste_handled);
+            text_extras(ui, &input, before.as_deref(), &self.form.label, &mut self.clipboard_handled);
             ui.text("Protocol");
             ui.select(
                 &mut self.form.protocol,
@@ -478,8 +479,9 @@ impl App {
         }
         ui.text("Service ports");
         ui.row().w_fill().gap(8).children(|ui| {
+            let before = snapshot_for_shortcut(ui, &self.form.port);
             let input = ui.text_input(&mut self.form.port).response();
-            text_extras(ui, &input, &mut self.form.port, &mut self.paste_handled);
+            text_extras(ui, &input, before.as_deref(), &self.form.port, &mut self.clipboard_handled);
             if let Some(default_port) = self.form.default_port()
                 && ui.button("Use default").small().clicked()
             {
@@ -488,8 +490,9 @@ impl App {
         });
         ui.text("Examples: 25566, 25567 or 25566-25568 (max 32 ports)").muted().text_sm();
         ui.text("Destination IP on this computer");
+        let before = snapshot_for_shortcut(ui, &self.form.target);
         let input = ui.text_input(&mut self.form.target).response();
-        text_extras(ui, &input, &mut self.form.target, &mut self.paste_handled);
+        text_extras(ui, &input, before.as_deref(), &self.form.target, &mut self.clipboard_handled);
         ui.text("Use 127.0.0.1 or an assigned private IPv4. Only this exact service is exposed.")
             .muted()
             .text_sm();
@@ -502,23 +505,25 @@ impl App {
             "Paste the original Hytale multiplayer code"
         };
         ui.text(prompt);
+        let before = snapshot_for_shortcut(ui, &self.form.input);
         let input = ui
             .text_input(&mut self.form.input)
             .multiline(4)
             .mono()
             .placeholder("Paste your bridge invitation")
             .response();
-        text_extras(ui, &input, &mut self.form.input, &mut self.paste_handled);
+        text_extras(ui, &input, before.as_deref(), &self.form.input, &mut self.clipboard_handled);
         if input.changed() {
             self.form.recognize_join_input();
         }
         if self.form.side == Side::Join {
             ui.text("Local ports (optional)");
+            let before = snapshot_for_shortcut(ui, &self.form.local_port);
             let input = ui
                 .text_input(&mut self.form.local_port)
                 .placeholder("Automatic / start port / list")
                 .response();
-            text_extras(ui, &input, &mut self.form.local_port, &mut self.paste_handled);
+            text_extras(ui, &input, before.as_deref(), &self.form.local_port, &mut self.clipboard_handled);
         }
     }
 
@@ -780,32 +785,119 @@ impl cpui::App for App {
     }
 }
 
-/// Ctrl+V fallback: CPUI reads the clipboard through X11 on Linux, so under
-/// native Wayland the shortcut pastes nothing. When a paste was requested
-/// this frame, CPUI had no clipboard text, and this input has focus, insert
-/// the text from the Wayland clipboard instead.
-fn paste_fallback(ui: &mut Ui<'_>, input: &cpui::Response, handled: &mut bool) {
-    let paste = ui.input().shortcuts.iter().any(|shortcut| {
-        shortcut.key == cpui::KeyCode::Char('v') && shortcut.mods.ctrl && !shortcut.mods.alt
-    });
-    if !paste {
+/// Whether a shortcut with the command key (Control here, Command on Apple
+/// platforms) and this character is in this frame's input.
+fn command_chord(ui: &Ui<'_>, ch: char) -> bool {
+    ui.input().shortcuts.iter().any(|shortcut| {
+        shortcut.key == cpui::KeyCode::Char(ch)
+            && (shortcut.mods.ctrl || shortcut.mods.cmd)
+            && !shortcut.mods.alt
+    })
+}
+
+fn has_paste(ui: &Ui<'_>) -> bool {
+    command_chord(ui, 'v')
+        || ui.input().shortcuts.iter().any(|shortcut| {
+            shortcut.key == cpui::KeyCode::Named(cpui::Key::Insert)
+                && shortcut.mods.shift
+                && !shortcut.mods.ctrl
+        })
+}
+
+fn has_copy(ui: &Ui<'_>) -> bool {
+    command_chord(ui, 'c')
+        || ui.input().shortcuts.iter().any(|shortcut| {
+            shortcut.key == cpui::KeyCode::Named(cpui::Key::Insert)
+                && shortcut.mods.ctrl
+                && !shortcut.mods.shift
+        })
+}
+
+fn has_cut(ui: &Ui<'_>) -> bool {
+    command_chord(ui, 'x')
+        || ui.input().shortcuts.iter().any(|shortcut| {
+            shortcut.key == cpui::KeyCode::Named(cpui::Key::Delete)
+                && shortcut.mods.shift
+                && !shortcut.mods.ctrl
+        })
+}
+
+/// Snapshots the field before its widget runs when this frame holds a Copy
+/// or Cut shortcut, so a cut can be recovered after the editor deletes it.
+fn snapshot_for_shortcut(ui: &Ui<'_>, value: &str) -> Option<String> {
+    (has_copy(ui) || has_cut(ui)).then(|| value.to_owned())
+}
+
+/// The text removed between two versions of a field, if that is all that
+/// changed: the common prefix and suffix around the deletion.
+fn deleted_text(before: &str, after: &str) -> Option<String> {
+    let (b, a) = (before.as_bytes(), after.as_bytes());
+    let mut start = 0;
+    while start < b.len() && start < a.len() && b[start] == a[start] {
+        start += 1;
+    }
+    let (mut bend, mut aend) = (b.len(), a.len());
+    while bend > start && aend > start && b[bend - 1] == a[aend - 1] {
+        bend -= 1;
+        aend -= 1;
+    }
+    (bend > start && before.is_char_boundary(start) && before.is_char_boundary(bend))
+        .then(|| before[start..bend].to_owned())
+}
+
+/// Clipboard shortcuts with the native backend.
+///
+/// CPUI's own clipboard is X11-only on Linux, so under native Wayland its
+/// Ctrl+V finds nothing and its Ctrl+C/X only reach the X11 selection. When
+/// a paste/copy/cut shortcut arrives for the focused input, serve it from
+/// the helper instead. `before` is the field snapshot from before the widget
+/// ran, used to recover cut text.
+fn clipboard_shortcuts(
+    ui: &mut Ui<'_>,
+    input: &cpui::Response,
+    before: Option<&str>,
+    value: &str,
+    handled: &mut bool,
+) {
+    let paste = has_paste(ui);
+    let copy = has_copy(ui);
+    let cut = has_cut(ui);
+    if !paste && !copy && !cut {
         *handled = false;
         return;
     }
-    // The same shortcut is still in the input when the frame is built a
-    // second time; paste only once.
-    if *handled || !input.focused() || ui.clipboard_text().is_some() {
+    // The same shortcuts are still in the input when the frame is built a
+    // second time; handle each press only once.
+    if *handled || !input.focused() {
         return;
     }
-    let Some(text) = crate::clipboard::read_text(ui) else {
+    if paste && ui.clipboard_text().is_none()
+        && let Some(text) = crate::clipboard::read_text(ui)
+    {
+        let range = ui
+            .text_selection(input)
+            .map(|selection| selection.range())
+            .unwrap_or(0..0);
+        ui.replace_text(input, range, &text);
+        *handled = true;
         return;
-    };
-    let range = ui
-        .text_selection(input)
-        .map(|selection| selection.range())
-        .unwrap_or(0..0);
-    ui.replace_text(input, range, &text);
-    *handled = true;
+    }
+    if copy
+        && let Some(range) = ui
+            .text_selection(input)
+            .map(|selection| selection.range())
+            .filter(|range| !range.is_empty())
+    {
+        crate::clipboard::write_text(ui, &value[range]);
+        *handled = true;
+        return;
+    }
+    if cut
+        && let Some(deleted) = before.and_then(|before| deleted_text(before, value))
+    {
+        crate::clipboard::write_text(ui, &deleted);
+        *handled = true;
+    }
 }
 
 /// The text input's own edit menu.
@@ -815,7 +907,7 @@ fn paste_fallback(ui: &mut Ui<'_>, input: &cpui::Response, handled: &mut bool) {
 /// same Wayland-aware helper as the shortcut fallback. The framework drops its
 /// menu for a widget the app gives a context menu.
 #[cfg(target_os = "linux")]
-fn text_menu(ui: &mut Ui<'_>, input: &cpui::Response, value: &mut str) {
+fn text_menu(ui: &mut Ui<'_>, input: &cpui::Response, value: &str) {
     ui.context_menu(input).children(|ui| {
         let range = ui.text_selection(input).map(|selection| selection.range());
         let selected = range.as_ref().is_some_and(|range| !range.is_empty());
@@ -845,15 +937,16 @@ fn text_menu(ui: &mut Ui<'_>, input: &cpui::Response, value: &mut str) {
     });
 }
 
-/// Extra handling for a text input on every platform: the paste fallback, and
-/// on Linux the edit menu that pastes through the same path.
+/// Extra handling for a text input on every platform: the clipboard
+/// shortcuts, and on Linux the edit menu that pastes through the same path.
 fn text_extras(
     ui: &mut Ui<'_>,
     input: &cpui::Response,
-    value: &mut str,
+    before: Option<&str>,
+    value: &str,
     handled: &mut bool,
 ) {
-    paste_fallback(ui, input, handled);
+    clipboard_shortcuts(ui, input, before, value, handled);
     #[cfg(target_os = "linux")]
     text_menu(ui, input, value);
     #[cfg(not(target_os = "linux"))]

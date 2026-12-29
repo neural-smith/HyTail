@@ -21,3 +21,7 @@ jni = "0.22"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 arboard = { version = "3.7.0", features = ["wayland-data-control"] }
+# Core wl_data_device clipboard on CPUI's own Wayland connection. The
+# privileged data-control protocol is filtered out of Flatpak sandboxes,
+# but the core protocol is not.
+smithay-clipboard = "0.7.3"
